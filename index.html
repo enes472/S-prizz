@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>24 Kasım Öğretmenler Günün Kutlu Olsun - Sena Bingöl</title>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            background-color: #000000;
+            overflow: hidden;
+            width: 100%;
+            height: 100dvh;
+            font-family: 'Cinzel', serif;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 2s ease-in-out;
+            will-change: opacity;
+        }
+        canvas.visible {
+            opacity: 1;
+        }
+
+        /* Açılış Siyah Ekran Sahnesi */
+        .intro-screen {
+            position: fixed;
+            inset: 0;
+            background-color: #000000;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            text-align: center;
+            transition: opacity 1.8s ease-in-out;
+            pointer-events: none;
+        }
+        .intro-screen.fade-out {
+            opacity: 0;
+        }
+        .intro-message {
+            position: absolute;
+            max-width: 92%;
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(2.2rem, 6vw, 4.4rem);
+            color: #ffffff;
+            text-shadow: 0 0 14px rgba(0, 136, 255, 0.85);
+            opacity: 0;
+            transform: scale(0.95) translateY(8px);
+            transition: opacity 0.85s ease-in-out, transform 0.85s ease-in-out;
+            will-change: opacity, transform;
+        }
+        .intro-message.active {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        .intro-message.countdown {
+            font-family: 'Cinzel', serif;
+            font-weight: 600;
+            font-size: clamp(3.2rem, 10vw, 6.2rem);
+            letter-spacing: 5px;
+            color: #d9eeff;
+        }
+
+        /* Gül Altı Yazı Katmanı */
+        .text-overlay {
+            position: absolute;
+            bottom: max(4%, env(safe-area-inset-bottom));
+            width: 100%;
+            padding: 0 16px;
+            text-align: center;
+            z-index: 2;
+            pointer-events: none;
+            user-select: none;
+            opacity: 0;
+            transform: translateY(16px);
+            transition: opacity 1.8s ease-out, transform 1.8s ease-out;
+            will-change: opacity, transform;
+        }
+        .text-overlay.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .date-text {
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(1.45rem, 3.2vw, 2.3rem);
+            color: #e6f2ff;
+            text-shadow: 0 0 12px rgba(0, 136, 255, 0.8);
+            margin-bottom: -8px;
+        }
+        .main-title {
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(2.2rem, 5.8vw, 4.3rem);
+            color: #ffffff;
+            text-shadow: 0 0 14px rgba(77, 166, 255, 0.9), 0 0 30px rgba(0, 102, 255, 0.6);
+            letter-spacing: 1px;
+            line-height: 1.15;
+        }
+        .sub-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: clamp(0.75rem, 1.5vw, 1.15rem);
+            font-weight: 600;
+            color: #e6f2ff;
+            letter-spacing: 2px;
+            margin-top: 6px;
+            text-shadow: 0 0 10px rgba(0, 136, 255, 0.8);
+            flex-wrap: wrap;
+        }
+        .line {
+            width: clamp(18px, 4vw, 55px);
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #66b3ff, transparent);
+            flex-shrink: 0;
+        }
+        .heart {
+            color: #ff3366;
+            text-shadow: 0 0 12px rgba(255, 51, 102, 0.9);
+            font-family: sans-serif;
+            letter-spacing: 0;
+            display: inline-block;
+            animation: heartbeat 1.6s infinite ease-in-out;
+        }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.2); }
+            50% { transform: scale(0.96); }
+            75% { transform: scale(1.14); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="intro-screen" id="introScreen">
+        <div class="intro-message" id="introText"></div>
+    </div>
+
+    <canvas id="roseCanvas"></canvas>
+
+    <div class="text-overlay" id="textOverlay">
+        <div class="date-text">24 Kasım</div>
+        <div class="main-title">Öğretmenler Günün Kutlu Olsun</div>
+        <div class="sub-title">
+            <span class="line"></span>
+            <span>Dünyanın En Güzel Öğretmeni Sena Bingöl <span class="heart">❤️</span></span>
+            <span class="line"></span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('roseCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const introScreen = document.getElementById('introScreen');
+        const introText = document.getElementById('introText');
+        const textOverlay = document.getElementById('textOverlay');
+
+        let width, height, dpr;
+        let isMobile = false;
+        let particles = [];
+        let stars = [];
+        let fireflies = [];
+        let shootingStars = [];
+        let clickSparks = [];
+        let time = 0;
+        let roseStarted = false;
+        let introProgress = 0;
+        let lastSortedRotY = null;
+
+        let targetMouseX = 0;
+        let targetMouseY = 0;
+        let currentMouseX = 0;
+        let currentMouseY = 0;
+
+        function playIntroSequence() {
+            const steps = [
+                { text: "İyi ki öğretmenim oldunuz...", duration: 2500, isCountdown: false },
+                { text: "İyi ki tanımışım sizi...", duration: 2500, isCountdown: false },
+                { text: "3", duration: 900, isCountdown: true },
+                { text: "2", duration: 900, isCountdown: true },
+                { text: "1...", duration: 1050, isCountdown: true },
+                { text: "Umarım hediyemi beğenmişsinizdir...", duration: 2300, isCountdown: false, startRose: true }
+            ];
+
+            let currentStep = 0;
+
+            function showNextStep() {
+                if (currentStep >= steps.length) {
+                    introText.classList.remove('active');
+                    introScreen.classList.add('fade-out');
+                    setTimeout(() => {
+                        textOverlay.classList.add('visible');
+                        introScreen.style.display = 'none';
+                    }, 1100);
+                    return;
+                }
+
+                const step = steps[currentStep];
+                introText.textContent = step.text;
+                introText.classList.toggle('countdown', step.isCountdown);
+
+                requestAnimationFrame(() => {
+                    introText.classList.add('active');
+                });
+
+                if (step.startRose) {
+                    roseStarted = true;
+                    canvas.classList.add('visible');
+                }
+
+                setTimeout(() => {
+                    introText.classList.remove('active');
+                    setTimeout(() => {
+                        currentStep++;
+                        showNextStep();
+                    }, 600);
+                }, step.duration);
+            }
+
+            setTimeout(showNextStep, 450);
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            isMobile = width < 768 || height > width;
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            initScene();
+        }
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(resize, 120);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            targetMouseX = (e.clientX / width - 0.5) * 2;
+            targetMouseY = (e.clientY / height - 0.5) * 2;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                targetMouseX = (e.touches[0].clientX / width - 0.5) * 2;
+                targetMouseY = (e.touches[0].clientY / height - 0.5) * 2;
+            }
+        }, { passive: true });
+
+        function spawnSparks(x, y) {
+            if (!roseStarted) return;
+            const count = isMobile ? 14 : 24;
+            for (let i = 0; i < count; i++) {
+                clickSparks.push(new ClickSpark(x, y));
+            }
+        }
+        window.addEventListener('click', (e) => spawnSparks(e.clientX, e.clientY));
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                spawnSparks(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        class ClickSpark {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4.2 + 1.5;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 1;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.022 + 0.016;
+                this.size = Math.random() * 2.3 + 1.2;
+                const colors = ['#66b3ff', '#33ff88', '#ffffff', '#ff4d88'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.04;
+                this.vx *= 0.98;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                if (this.alpha <= 0) return;
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Star {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 2 + 0.4;
+                this.alpha = Math.random();
+                this.speed = Math.random() * 0.02 + 0.005;
+                const colors = ['#ffffff', '#66b3ff', '#33ff99', '#99ccff', '#c299ff'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            update() {
+                this.alpha += this.speed;
+                if (this.alpha > 1 || this.alpha < 0.15) this.speed *= -1;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Firefly {
+            constructor() {
+                this.reset(true);
+            }
+            reset(initial = false) {
+                this.x = width * 0.15 + Math.random() * (width * 0.7);
+                this.y = initial ? Math.random() * height : height + 20;
+                this.size = Math.random() * 2.2 + 1;
+                this.speedY = -(Math.random() * 0.6 + 0.25);
+                this.driftSpeed = Math.random() * 1.4 + 0.5;
+                this.driftOffset = Math.random() * Math.PI * 2;
+                this.alpha = 0;
+                this.maxAlpha = Math.random() * 0.6 + 0.25;
+                this.color = Math.random() > 0.35 ? '#4da6ff' : '#33ff88';
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += Math.sin(time * this.driftSpeed + this.driftOffset) * 0.4;
+
+                if (this.y > height * 0.85) {
+                    this.alpha = Math.min(this.maxAlpha, this.alpha + 0.012);
+                } else if (this.y < height * 0.2) {
+                    this.alpha = Math.max(0, this.alpha - 0.012);
+                } else {
+                    this.alpha = this.maxAlpha * (0.7 + 0.3 * Math.sin(time * 2 + this.driftOffset));
+                }
+
+                if (this.y < -20) this.reset(false);
+            }
+            draw() {
+                const a = Math.max(0, this.alpha);
+                if (a <= 0.01) return;
+                ctx.globalAlpha = a;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 1.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class ShootingStar {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * width * 0.8;
+                this.y = Math.random() * height * 0.35;
+                this.len = Math.random() * 80 + 45;
+                this.speed = Math.random() * 8 + 6.5;
+                this.angle = Math.PI / 5 + (Math.random() * 0.2 - 0.1);
+                this.alpha = 0;
+                this.active = false;
+                this.waitTimer = Math.random() * 260 + 90;
+            }
+            update() {
+                if (!this.active) {
+                    this.waitTimer--;
+                    if (this.waitTimer <= 0) {
+                        this.active = true;
+                        this.alpha = 1;
+                    }
+                    return;
+                }
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                this.alpha -= 0.02;
+
+                if (this.alpha <= 0 || this.x > width || this.y > height) {
+                    this.reset();
+                }
+            }
+            draw() {
+                if (!this.active || this.alpha <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                const tailX = this.x - Math.cos(this.angle) * this.len;
+                const tailY = this.y - Math.sin(this.angle) * this.len;
+
+                const grad = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.35, '#66b3ff');
+                grad.addColorStop(1, 'rgba(0, 102, 255, 0)');
+
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            
